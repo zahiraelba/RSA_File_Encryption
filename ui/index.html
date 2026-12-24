@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RSA File Encryption</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <div>
+        <h1>RSA File Encryption</h1>
+        <p class="subtitle">Drop a file to encrypt or decrypt using the C RSA engine</p>
+      </div>
+      <div class="header-actions">
+        <span id="key-status" class="key-pill">Loading keys…</span>
+        <button id="btn-new-keys" class="btn-subtle" type="button" title="Generate a new RSA key pair">New Keys</button>
+      </div>
+    </header>
+
+    <div id="error-banner" class="error-banner hidden" role="alert"></div>
+
+    <section class="drop-grid">
+      <!-- ENCRYPT -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Encrypt</h2>
+          <span class="tag tag-enc">→ .enc</span>
+        </div>
+
+        <div class="dropzone" id="enc-dropzone" tabindex="0" role="button" aria-label="Drop a file to encrypt">
+          <input type="file" id="enc-input" hidden />
+          <div class="dz-icon">🔒</div>
+          <p class="dz-title">Drop file to encrypt</p>
+          <p class="dz-sub">or click to choose a file</p>
+        </div>
+
+        <div id="enc-output" class="output hidden"></div>
+      </div>
+
+      <!-- DECRYPT -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Decrypt</h2>
+          <span class="tag tag-dec">.enc →</span>
+        </div>
+
+        <div class="dropzone" id="dec-dropzone" tabindex="0" role="button" aria-label="Drop an encrypted file to decrypt">
+          <input type="file" id="dec-input" hidden />
+          <div class="dz-icon">🔓</div>
+          <p class="dz-title">Drop encrypted file to decrypt</p>
+          <p class="dz-sub">or click to choose a <code>.enc</code> file</p>
+        </div>
+
+        <div id="dec-output" class="output hidden"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

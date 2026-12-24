@@ -1,0 +1,177 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+/**
+ * Artisan-compatible CLI wrapper for RSA File Encryption UI.
+ * Supports:
+ *   php artisan serve [--open] [--host=127.0.0.1] [--port=8765] [--detach]
+ *   php artisan stop
+ *   php artisan status
+ */
+
+$root = __DIR__;
+$serverScript = $root . DIRECTORY_SEPARATOR . 'ui' . DIRECTORY_SEPARATOR . 'server.py';
+$startScript  = $root . DIRECTORY_SEPARATOR . 'ui' . DIRECTORY_SEPARATOR . 'start.js';
+
+$args = array_slice($argv, 1);
+$command = $args[0] ?? 'help';
+$options = array_slice($args, 1);
+
+function parseOptions(array $opts): array
+{
+    $parsed = [
+        'host'   => getenv('RSA_UI_HOST') ?: '127.0.0.1',
+        'port'   => (int)(getenv('RSA_UI_PORT') ?: 8765),
+        'open'   => false,
+        'detach' => false,
+    ];
+    foreach ($opts as $opt) {
+        if ($opt === '--open') {
+            $parsed['open'] = true;
+        } elseif ($opt === '--detach' || $opt === '-d') {
+            $parsed['detach'] = true;
+        } elseif (strpos($opt, '--host=') === 0) {
+            $parsed['host'] = substr($opt, 7);
+        } elseif (strpos($opt, '--port=') === 0) {
+            $parsed['port'] = (int)substr($opt, 7);
+        }
+    }
+    return $parsed;
+}
+
+function isServerListening(string $host, int $port): bool
+{
+    $errno = 0;
+    $errstr = '';
+    $fp = @fsockopen($host, $port, $errno, $errstr, 0.5);
+    if ($fp) {
+        fclose($fp);
+        return true;
+    }
+    return false;
+}
+
+function openBrowser(string $url): void
+{
+    if (PHP_OS_FAMILY === 'Windows') {
+        pclose(popen('start "" ' . escapeshellarg($url), 'r'));
+    } elseif (PHP_OS_FAMILY === 'Darwin') {
+        pclose(popen('open ' . escapeshellarg($url) . ' >/dev/null 2>&1 &', 'r'));
+    } else {
+        pclose(popen('xdg-open ' . escapeshellarg($url) . ' >/dev/null 2>&1 &', 'r'));
+    }
+}
+
+function findCommand(array $candidates): ?string
+{
+    $isWin = PHP_OS_FAMILY === 'Windows';
+    foreach ($candidates as $cmd) {
+        $probe = $isWin ? "where $cmd 2>NUL" : "command -v $cmd 2>/dev/null";
+        $out = [];
+        $rc = 1;
+        @exec($probe, $out, $rc);
+        if ($rc === 0 && !empty($out[0])) {
+            return trim($out[0]);
+        }
+    }
+    return null;
+}
+
+if ($command === 'help' || $command === '--help' || $command === '-h' || $command === 'list') {
+    echo "RSA File Encryption CLI\n\n";
+    echo "Usage:\n";
+    echo "  php artisan serve [--open] [--host=127.0.0.1] [--port=8765] [--detach]\n";
+    echo "  php artisan status\n";
+    echo "  php artisan stop\n";
+    exit(0);
+}
+
+if ($command === 'status') {
+    $cfg = parseOptions($options);
+    $url = "http://{$cfg['host']}:{$cfg['port']}";
+    if (isServerListening($cfg['host'], $cfg['port'])) {
+        echo "INFO  RSA File Encryption server is running at [$url].\n";
+        exit(0);
+    }
+    echo "INFO  RSA File Encryption server is not running.\n";
+    exit(1);
+}
+
+if ($command === 'stop') {
+    $node = findCommand(['node']);
+    if ($node && file_exists($startScript)) {
+        passthru(escapeshellarg($node) . ' ' . escapeshellarg($startScript) . ' --stop', $rc);
+        exit($rc);
+    }
+    fwrite(STDERR, "ERROR  Node.js or ui/start.js not found to stop detached server.\n");
+    exit(1);
+}
+
+if ($command === 'serve') {
+    $cfg = parseOptions($options);
+    $host = $cfg['host'];
+    $port = $cfg['port'];
+    $url = "http://{$host}:{$port}";
+
+    if (isServerListening($host, $port)) {
+        echo "INFO  Server already running on [$url].\n";
+        if ($cfg['open']) {
+            openBrowser($url);
+        }
+        exit(0);
+    }
+
+    if ($cfg['detach']) {
+        $node = findCommand(['node']);
+        if (!$node || !file_exists($startScript)) {
+            fwrite(STDERR, "ERROR  Detached mode requires Node.js and ui/start.js.\n");
+            exit(1);
+        }
+        putenv("RSA_UI_PORT={$port}");
+        $openFlag = $cfg['open'] ? ' --open' : '';
+        passthru(escapeshellarg($node) . ' ' . escapeshellarg($startScript) . $openFlag, $rc);
+        exit($rc);
+    }
+
+    $python = findCommand(PHP_OS_FAMILY === 'Windows' ? ['python', 'py', 'python3'] : ['python3', 'python']);
+    if (!$python || !file_exists($serverScript)) {
+        fwrite(STDERR, "ERROR  Python or ui/server.py not found.\n");
+        exit(1);
+    }
+
+    putenv("RSA_UI_HOST={$host}");
+    putenv("RSA_UI_PORT={$port}");
+
+    echo "INFO  Server running on [$url].\n";
+    echo "Press Ctrl+C to stop the server\n\n";
+
+    $cmd = escapeshellarg($python) . ' ' . escapeshellarg($serverScript);
+    $descriptors = [
+        0 => STDIN,
+        1 => STDOUT,
+        2 => STDERR,
+    ];
+    $proc = proc_open($cmd, $descriptors, $pipes, $root);
+    if (!is_resource($proc)) {
+        fwrite(STDERR, "ERROR  Failed to start Python UI server.\n");
+        exit(1);
+    }
+
+    if ($cfg['open']) {
+        $deadline = microtime(true) + 5.0;
+        while (microtime(true) < $deadline) {
+            if (isServerListening($host, $port)) {
+                openBrowser($url);
+                break;
+            }
+            usleep(150000);
+        }
+    }
+
+    $exitCode = proc_close($proc);
+    exit($exitCode);
+}
+
+fwrite(STDERR, "ERROR  Command \"$command\" is not defined. Run \"php artisan list\" for usage.\n");
+exit(1);
