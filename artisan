@@ -11,7 +11,7 @@ declare(strict_types=1);
  */
 
 $root = __DIR__;
-$serverScript = $root . DIRECTORY_SEPARATOR . 'ui' . DIRECTORY_SEPARATOR . 'server.py';
+$serverBinary = $root . DIRECTORY_SEPARATOR . 'server.exe';
 $startScript  = $root . DIRECTORY_SEPARATOR . 'ui' . DIRECTORY_SEPARATOR . 'start.js';
 
 $args = array_slice($argv, 1);
@@ -134,9 +134,8 @@ if ($command === 'serve') {
         exit($rc);
     }
 
-    $python = findCommand(PHP_OS_FAMILY === 'Windows' ? ['python', 'py', 'python3'] : ['python3', 'python']);
-    if (!$python || !file_exists($serverScript)) {
-        fwrite(STDERR, "ERROR  Python or ui/server.py not found.\n");
+    if (!file_exists($serverBinary)) {
+        fwrite(STDERR, "ERROR  C server executable server.exe not found.\n");
         exit(1);
     }
 
@@ -146,7 +145,7 @@ if ($command === 'serve') {
     echo "INFO  Server running on [$url].\n";
     echo "Press Ctrl+C to stop the server\n\n";
 
-    $cmd = escapeshellarg($python) . ' ' . escapeshellarg($serverScript);
+    $cmd = escapeshellarg($serverBinary);
     $descriptors = [
         0 => STDIN,
         1 => STDOUT,
@@ -154,7 +153,7 @@ if ($command === 'serve') {
     ];
     $proc = proc_open($cmd, $descriptors, $pipes, $root);
     if (!is_resource($proc)) {
-        fwrite(STDERR, "ERROR  Failed to start Python UI server.\n");
+        fwrite(STDERR, "ERROR  Failed to start C UI server.\n");
         exit(1);
     }
 

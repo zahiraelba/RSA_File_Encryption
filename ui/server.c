@@ -268,9 +268,6 @@ int main(void) {
     }
     printf("Serveur lance : http://127.0.0.1:%d  (Ctrl+C pour arreter)\n", PORT);
     fflush(stdout);
-#ifdef _WIN32
-    system("start http://127.0.0.1:8765");
-#endif
     for (;;) {
         SOCKET c = accept(server, NULL, NULL);
 #ifdef _WIN32

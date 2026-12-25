@@ -4,3 +4,5 @@
 Keys/private.key
 private.key
 *.key
+build/server.log
+build/server.pid

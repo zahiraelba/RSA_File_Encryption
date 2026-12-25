@@ -91,13 +91,10 @@ function stopServer() {
   return true;
 }
 
-function resolvePythonExecutable() {
-  const candidates = process.platform === "win32" ? ["pythonw", "python"] : ["python3", "python"];
-  for (const cmd of candidates) {
-    const probe = spawnSync(cmd, ["--version"], { stdio: "ignore", windowsHide: true });
-    if (probe.status === 0) return cmd;
-  }
-  throw new Error("Python runtime not found in PATH.");
+function resolveServerExecutable() {
+  const serverExe = path.join(PROJ_ROOT, process.platform === "win32" ? "server.exe" : "server");
+  if (fs.existsSync(serverExe)) return serverExe;
+  throw new Error(`C server executable not found: ${serverExe}`);
 }
 
 async function waitUntilHealthy(maxWaitMs = 8000) {
@@ -117,10 +114,10 @@ async function startDetached() {
   }
 
   fs.mkdirSync(BUILD_DIR, { recursive: true });
-  const py = resolvePythonExecutable();
+  const serverExe = resolveServerExecutable();
   const logFd = fs.openSync(LOG_FILE, "a");
 
-  const child = spawn(py, [path.join(UI_DIR, "server.py")], {
+  const child = spawn(serverExe, [], {
     cwd: PROJ_ROOT,
     detached: true,
     windowsHide: true,

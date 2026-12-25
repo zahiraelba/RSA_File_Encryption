@@ -8,6 +8,6 @@
     "stop": "node ui/start.js --stop",
     "status": "node ui/start.js --status",
     "restart": "node ui/start.js --restart",
-    "foreground": "python ui/server.py"
+    "foreground": "server.exe"
   }
 }
